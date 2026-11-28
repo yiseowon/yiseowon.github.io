@@ -21,7 +21,10 @@ import Layout from '../layouts/Layout.astro';
       <span class="banner-eyelet banner-eyelet-right" aria-hidden="true"></span>
       <p class="banner-message">
         <span class="banner-character">慶</span>
-        <span>이서원이 UN 인도해커톤 나갑니다</span>
+        <span class="banner-copy">
+          <span>이서원 UN 해커톤 나갑니다</span>
+          <span class="banner-caption">2nd APCTT Hackathon 2026 (12/17-12/18)</span>
+        </span>
         <span class="banner-character">祝</span>
       </p>
     </div>
@@ -150,6 +153,19 @@ import Layout from '../layouts/Layout.astro';
     line-height: 1.23;
     letter-spacing: -0.045em;
     word-break: keep-all;
+  }
+
+  .banner-copy {
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .banner-caption {
+    color: #604d41;
+    font-size: clamp(0.72rem, 1.35vw, 0.92rem);
+    font-weight: 650;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
   }
 
   .banner-character {

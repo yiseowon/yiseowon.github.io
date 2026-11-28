@@ -14,6 +14,7 @@ export default defineConfig({
 
   redirects: {
     '/about': '/#about',
+    '/blog': '/news/',
     '/contact': '/#contact',
   },
 

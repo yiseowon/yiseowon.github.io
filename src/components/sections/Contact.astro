@@ -13,11 +13,7 @@ const linkItems = [
 ---
 
 <section id="contact" aria-labelledby="contact-heading" class="pt-24" data-aos="fade-up">
-  <SectionHeader label="06 / Contact" title="연락처" id="contact-heading">
-    <p class="mt-4 text-slate-600 dark:text-slate-400">
-      새로운 프로젝트나 협업 제안이 있으시면 편하게 연락주세요.
-    </p>
-  </SectionHeader>
+  <SectionHeader label="06 / Contact" title="연락처" id="contact-heading" />
 
   <ul class="border-t border-slate-200 dark:border-slate-800">
     {
@@ -54,6 +50,10 @@ const linkItems = [
         </li>
       ))
     }
+    <li class="grid grid-cols-[5.5rem_1fr] items-start gap-x-6 border-b border-slate-200 py-4 sm:grid-cols-[10.5rem_1fr] dark:border-slate-800">
+      <span class="font-mono text-xs leading-7 text-slate-500 dark:text-slate-400">주소</span>
+      <address class="min-w-0 break-words not-italic text-slate-900 dark:text-slate-50">{socials.address}</address>
+    </li>
   </ul>
 </section>
 

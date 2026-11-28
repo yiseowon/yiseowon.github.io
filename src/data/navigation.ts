@@ -10,7 +10,7 @@ export const navLinks: NavLink[] = [
   { href: '/#research', label: 'Research', section: 'research' },
   { href: '/#skills', label: 'Skills', section: 'skills' },
   { href: '/projects', label: 'Projects', section: 'projects' },
-  { href: '/news/', label: '소식' },
+  { href: '/news/', label: 'Updates' },
   { href: '/#contact', label: 'Contact', section: 'contact' },
 ];
 

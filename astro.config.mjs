@@ -14,7 +14,9 @@ export default defineConfig({
 
   redirects: {
     '/about': '/#about',
-    '/blog': '/naver-blog/',
+    '/blog': '/journal/',
+    '/naver-blog': '/journal/',
+    '/news': '/journal/?post=d5dbef40-cc1c-4738-8039-ab3bc4f4ab86',
     '/contact': '/#contact',
   },
 

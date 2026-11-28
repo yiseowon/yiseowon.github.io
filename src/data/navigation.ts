@@ -10,8 +10,7 @@ export const navLinks: NavLink[] = [
   { href: '/#research', label: 'Research', section: 'research' },
   { href: '/#skills', label: 'Skills', section: 'skills' },
   { href: '/projects', label: 'Projects', section: 'projects' },
-  { href: '/news/', label: 'Updates' },
-  { href: '/naver-blog/', label: 'Blog' },
+  { href: '/journal/', label: 'Blog' },
   { href: '/#contact', label: 'Contact', section: 'contact' },
 ];
 

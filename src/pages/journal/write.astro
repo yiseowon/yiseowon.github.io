@@ -1,0 +1,294 @@
+---
+import Layout from '../../layouts/Layout.astro';
+
+const fieldClass = 'w-full rounded-md border border-slate-300 bg-transparent px-3 py-2.5 text-base placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-slate-700';
+const buttonClass = 'rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold hover:border-accent hover:text-accent disabled:opacity-50 dark:border-slate-700';
+---
+
+<Layout title="블로그 글쓰기 | 이서원" description="포트폴리오 블로그 관리" noindex>
+  <header class="mb-8">
+    <a href="/journal/" class="mb-4 inline-block text-sm text-accent underline underline-offset-4">블로그로 돌아가기</a>
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">글쓰기</h1>
+  </header>
+
+  <form id="journal-login" method="post" class="max-w-sm space-y-4" hidden>
+    <label class="block space-y-2">
+      <span class="block text-sm font-medium">이메일</span>
+      <input id="journal-email" class={fieldClass} type="email" autocomplete="username" required />
+    </label>
+    <label class="block space-y-2">
+      <span class="block text-sm font-medium">비밀번호</span>
+      <input id="journal-password" class={fieldClass} type="password" autocomplete="current-password" required />
+    </label>
+    <button class={buttonClass} type="submit">로그인</button>
+  </form>
+
+  <form id="journal-editor" method="post" class="space-y-6" hidden>
+    <label class="block space-y-2">
+      <span class="block text-sm font-medium">제목</span>
+      <input id="journal-title" class={fieldClass} maxlength="120" required />
+    </label>
+    <label class="block space-y-2">
+      <span class="block text-sm font-medium">본문</span>
+      <textarea id="journal-body" class={fieldClass} rows="9" maxlength="20000" required></textarea>
+    </label>
+    <label class="block space-y-2">
+      <span class="block text-sm font-medium">사진 첨부</span>
+      <input id="journal-images" class={fieldClass} type="file" accept="image/*" multiple aria-describedby="journal-image-help" />
+    </label>
+    <p id="journal-image-help" class="text-sm text-slate-500 dark:text-slate-400">사진은 최대 6장까지 첨부할 수 있어요.</p>
+    <ul id="journal-attachments" class="space-y-3"></ul>
+    <div class="flex flex-wrap items-center gap-3">
+      <button id="journal-preview-toggle" type="button" class={buttonClass} aria-expanded="false" aria-controls="journal-preview">미리보기</button>
+      <button type="submit" class={buttonClass}>발행</button>
+      <button id="journal-logout" type="button" class="ml-auto text-sm text-slate-500 hover:text-accent">로그아웃</button>
+    </div>
+    <section id="journal-preview" aria-label="글 미리보기" class="space-y-4 rounded-lg border border-slate-200 p-5 dark:border-slate-800" hidden>
+      <h2 class="break-words text-xl font-bold"></h2>
+      <p class="whitespace-pre-wrap break-words leading-relaxed"></p>
+      <div class="grid gap-3 sm:grid-cols-2" data-preview-images></div>
+    </section>
+  </form>
+  <p id="journal-write-status" class="mt-5 text-sm text-slate-600 dark:text-slate-300" role="status">로그인 상태를 확인하는 중이에요.</p>
+</Layout>
+
+<script>
+  import { journal, maxPhotos, photoBucket, postsTable, type JournalPhoto } from '../../lib/journal';
+
+  interface Attachment {
+    url: string;
+    name: string;
+    alt: string;
+    blob?: Blob;
+  }
+
+  async function encodePhoto(url: string): Promise<Blob> {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Image canvas unavailable');
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Image encoding failed')), 'image/jpeg', 0.84);
+    });
+  }
+
+  function initializeEditor() {
+    const loginForm = document.querySelector<HTMLFormElement>('#journal-login');
+    const editor = document.querySelector<HTMLFormElement>('#journal-editor');
+    const status = document.querySelector<HTMLParagraphElement>('#journal-write-status');
+    if (!loginForm || !editor || !status) return;
+
+    const client = journal;
+    if (!client) {
+      status.textContent = '아직 블로그 저장소가 연결되지 않았어요.';
+      return;
+    }
+
+    const email = loginForm.querySelector<HTMLInputElement>('#journal-email')!;
+    const password = loginForm.querySelector<HTMLInputElement>('#journal-password')!;
+    const title = editor.querySelector<HTMLInputElement>('#journal-title')!;
+    const body = editor.querySelector<HTMLTextAreaElement>('#journal-body')!;
+    const files = editor.querySelector<HTMLInputElement>('#journal-images')!;
+    const attachments = editor.querySelector<HTMLUListElement>('#journal-attachments')!;
+    const preview = editor.querySelector<HTMLElement>('#journal-preview')!;
+    const previewToggle = editor.querySelector<HTMLButtonElement>('#journal-preview-toggle')!;
+    const logout = editor.querySelector<HTMLButtonElement>('#journal-logout')!;
+    const photos: Attachment[] = [];
+    let postId = crypto.randomUUID();
+    let busy = false;
+
+    async function showEditor() {
+      const { data: allowed, error } = await client!.rpc('is_journal_author');
+      if (error || allowed !== true) {
+        await client!.auth.signOut({ scope: 'local' });
+        editor!.hidden = true;
+        loginForm!.hidden = false;
+        status!.textContent = '글을 작성할 수 있는 계정으로 로그인해 주세요.';
+        return;
+      }
+      loginForm!.hidden = true;
+      editor!.hidden = false;
+      status!.textContent = '';
+    }
+
+    function renderPreview() {
+      preview.querySelector('h2')!.textContent = title.value.trim() || '제목 없음';
+      preview.querySelector('p')!.textContent = body.value.trim();
+      const images = preview.querySelector('[data-preview-images]')!;
+      images.replaceChildren();
+      for (const photo of photos) {
+        const image = new Image();
+        image.src = photo.url;
+        image.alt = photo.alt || photo.name;
+        image.className = 'max-h-80 w-full rounded-md object-contain';
+        images.append(image);
+      }
+    }
+
+    function renderAttachments() {
+      attachments.replaceChildren();
+      for (const [index, photo] of photos.entries()) {
+        const row = document.createElement('li');
+        row.className = 'flex flex-wrap items-center gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-800';
+        const name = document.createElement('span');
+        name.className = 'min-w-0 flex-1 break-all text-sm';
+        name.textContent = photo.name;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = '제거';
+        remove.className = 'text-sm underline underline-offset-4';
+        remove.setAttribute('aria-label', `${photo.name} 제거`);
+        remove.addEventListener('click', () => {
+          if (busy) return;
+          URL.revokeObjectURL(photo.url);
+          photos.splice(index, 1);
+          renderAttachments();
+        });
+        const alt = document.createElement('input');
+        alt.className = 'w-full rounded border border-slate-300 bg-transparent px-2 py-1.5 text-sm dark:border-slate-700';
+        alt.placeholder = '사진 설명 (선택)';
+        alt.setAttribute('aria-label', `${photo.name} 설명`);
+        alt.maxLength = 200;
+        alt.value = photo.alt;
+        alt.addEventListener('input', () => {
+          photo.alt = alt.value;
+          renderPreview();
+        });
+        row.append(name, remove, alt);
+        attachments.append(row);
+      }
+      renderPreview();
+    }
+
+    loginForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const submit = loginForm.querySelector('button')!;
+      submit.disabled = true;
+      status.textContent = '로그인 중이에요.';
+      try {
+        const { error } = await client.auth.signInWithPassword({ email: email.value.trim(), password: password.value });
+        password.value = '';
+        if (error) {
+          status.textContent = '로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요.';
+          return;
+        }
+        await showEditor();
+      } catch {
+        status.textContent = '로그인 연결에 실패했어요. 잠시 뒤 다시 시도해 주세요.';
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    files.addEventListener('change', () => {
+      const selected = Array.from(files.files ?? []);
+      files.value = '';
+      if (selected.some((file) => !file.type.startsWith('image/') || file.type === 'image/svg+xml')) {
+        status.textContent = 'JPG, PNG, HEIC 등의 사진 파일을 선택해 주세요.';
+        return;
+      }
+      if (photos.length + selected.length > maxPhotos) {
+        status.textContent = `사진은 한 글에 ${maxPhotos}장까지 첨부할 수 있어요.`;
+        return;
+      }
+      photos.push(...selected.map((file) => ({ url: URL.createObjectURL(file), name: file.name, alt: '' })));
+      status.textContent = '';
+      renderAttachments();
+    });
+
+    previewToggle.addEventListener('click', () => {
+      preview.hidden = !preview.hidden;
+      previewToggle.setAttribute('aria-expanded', String(!preview.hidden));
+      if (!preview.hidden) renderPreview();
+    });
+    title.addEventListener('input', renderPreview);
+    body.addEventListener('input', renderPreview);
+
+    editor.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (busy) return;
+      const postTitle = title.value.trim();
+      const postBody = body.value.trim();
+      if (!postTitle || !postBody) {
+        status.textContent = '제목과 본문을 입력해 주세요.';
+        (!postTitle ? title : body).focus();
+        return;
+      }
+
+      busy = true;
+      const controls = Array.from(editor.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement>('input, textarea, button'));
+      controls.forEach((control) => { control.disabled = true; });
+      status.textContent = '글을 발행하는 중이에요.';
+      let saved = false;
+      try {
+        const images: JournalPhoto[] = [];
+        for (const [index, photo] of photos.entries()) {
+          try {
+            photo.blob ??= await encodePhoto(photo.url);
+          } catch {
+            status.textContent = `${photo.name} 사진을 읽을 수 없어요. 다른 파일을 선택해 주세요.`;
+            return;
+          }
+          const path = `${postId}/${index + 1}.jpg`;
+          const { error } = await client.storage.from(photoBucket).upload(path, photo.blob, { contentType: 'image/jpeg', upsert: true });
+          if (error) throw error;
+          images.push({ path, alt: photo.alt.trim() });
+        }
+        const { error } = await client.from(postsTable).upsert({ id: postId, title: postTitle, body: postBody, images });
+        if (error) throw error;
+        saved = true;
+        location.assign(`/journal/?post=${postId}`);
+      } catch {
+        status.textContent = '발행하지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
+      } finally {
+        if (!saved) {
+          busy = false;
+          controls.forEach((control) => { control.disabled = false; });
+        }
+      }
+    });
+
+    logout.addEventListener('click', async () => {
+      const { error } = await client.auth.signOut({ scope: 'local' });
+      if (error) {
+        status.textContent = '로그아웃에 실패했어요. 다시 시도해 주세요.';
+        return;
+      }
+      for (const photo of photos.splice(0)) URL.revokeObjectURL(photo.url);
+      editor.reset();
+      renderAttachments();
+      postId = crypto.randomUUID();
+      preview.hidden = true;
+      previewToggle.setAttribute('aria-expanded', 'false');
+      editor.hidden = true;
+      loginForm.hidden = false;
+      status.textContent = '';
+    });
+
+    document.addEventListener('astro:before-swap', () => {
+      for (const photo of photos) URL.revokeObjectURL(photo.url);
+    }, { once: true });
+
+    void client.auth.getSession().then(async ({ data }) => {
+      if (data.session) {
+        await showEditor();
+      } else {
+        loginForm.hidden = false;
+        status.textContent = '글을 쓰려면 작성자 계정으로 로그인해 주세요.';
+      }
+    }).catch(() => {
+      loginForm.hidden = false;
+      status.textContent = '로그인 상태를 확인하지 못했어요.';
+    });
+  }
+
+  document.addEventListener('astro:page-load', initializeEditor);
+</script>

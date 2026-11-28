@@ -1,0 +1,87 @@
+---
+import JournalPost from '../../components/blog/JournalPost.astro';
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="블로그 | 이서원" description="이서원의 개발 일지와 일상 기록">
+  <header class="flex items-center justify-between gap-4 border-b border-slate-200 pb-6 dark:border-slate-800">
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">블로그</h1>
+    <a href="/journal/write/" class="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium hover:border-accent hover:text-accent dark:border-slate-700">글쓰기</a>
+  </header>
+  <a id="journal-back" href="/journal/" class="mt-6 inline-block text-sm text-accent underline underline-offset-4" hidden>글 목록으로</a>
+  <div id="journal-posts"></div>
+  <p id="journal-status" class="py-6 text-sm text-slate-500 dark:text-slate-400" role="status">글을 불러오는 중이에요.</p>
+  <button id="journal-more" type="button" class="mt-6 rounded-md border border-slate-300 px-4 py-2 text-sm hover:border-accent dark:border-slate-700" hidden>글 더 보기</button>
+  <JournalPost />
+</Layout>
+
+<script>
+  import { journal, journalDate, legacyPostId, pageSize, photoBucket, postsTable, type JournalPost } from '../../lib/journal';
+
+  function initializeJournal() {
+    const list = document.querySelector<HTMLDivElement>('#journal-posts');
+    const status = document.querySelector<HTMLParagraphElement>('#journal-status');
+    const more = document.querySelector<HTMLButtonElement>('#journal-more');
+    const back = document.querySelector<HTMLAnchorElement>('#journal-back');
+    const template = document.querySelector<HTMLTemplateElement>('#journal-post-template');
+    if (!list || !status || !more || !back || !template) return;
+
+    const postId = new URLSearchParams(location.search).get('post') || (location.hash === '#post-1' ? legacyPostId : null);
+    back.hidden = !postId;
+    let offset = 0;
+    const client = journal;
+    if (!client) {
+      status.textContent = '아직 블로그 저장소가 연결되지 않았어요.';
+      return;
+    }
+
+    function render(post: JournalPost) {
+      if (!list || !template || !client) return;
+      const article = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      const title = article.querySelector('h2 a') as HTMLAnchorElement;
+      const date = article.querySelector('time')!;
+      const photos = article.querySelector('[data-journal-photos]')!;
+      title.href = `/journal/?post=${encodeURIComponent(post.id)}`;
+      title.textContent = post.title;
+      date.dateTime = post.created_at;
+      date.textContent = journalDate.format(new Date(post.created_at));
+      article.querySelector('p')!.textContent = post.body;
+      for (const photo of post.images) {
+        const image = document.createElement('img');
+        image.src = client.storage.from(photoBucket).getPublicUrl(photo.path).data.publicUrl;
+        image.alt = photo.alt;
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        image.className = 'max-h-[34rem] w-full rounded-lg object-contain bg-slate-50 dark:bg-slate-900';
+        photos.append(image);
+      }
+      list.append(article);
+    }
+
+    async function load() {
+      if (!client || !status || !more || !list) return;
+      more.disabled = true;
+      status.textContent = '글을 불러오는 중이에요.';
+      try {
+        const query = client.from(postsTable).select('id, title, body, images, created_at');
+        const { data, error } = postId
+          ? await query.eq('id', postId).limit(1)
+          : await query.order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + pageSize);
+        if (error) throw error;
+        for (const post of data.slice(0, pageSize)) render(post);
+        offset += Math.min(data.length, pageSize);
+        more.hidden = !!postId || data.length <= pageSize;
+        status.textContent = list.childElementCount ? '' : (postId ? '글을 찾을 수 없어요.' : '아직 올라온 글이 없어요.');
+      } catch {
+        status.textContent = '글을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+      } finally {
+        more.disabled = false;
+      }
+    }
+
+    more.addEventListener('click', load);
+    void load();
+  }
+
+  document.addEventListener('astro:page-load', initializeJournal);
+</script>

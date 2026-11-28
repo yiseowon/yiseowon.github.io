@@ -12,6 +12,7 @@ interface Props {
   title?: string;
   description?: string;
   image?: string;
+  noindex?: boolean;
 }
 
 const favicon = '/favicon-cat.svg';
@@ -20,6 +21,7 @@ const {
   title = '포트폴리오',
   description = '개발자 포트폴리오입니다.',
   image = favicon,
+  noindex = false,
 } = Astro.props;
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site || Astro.url.origin);
@@ -48,7 +50,10 @@ const jsonLd = {
     <title>{title}</title>
     <meta name="description" content={description} />
 
-    <link rel="canonical" href={canonicalURL} />
+    {noindex
+      ? <meta name="robots" content="noindex, follow" />
+      : <link rel="canonical" href={canonicalURL} />
+    }
 
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />

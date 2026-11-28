@@ -84,7 +84,7 @@ const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
 
     if (sections.length === 0) return;
 
-    const setActive = (id: string) => {
+    const setActive = (id?: string) => {
       for (const link of links) {
         if (link.dataset.navSection === id) {
           link.setAttribute('aria-current', 'true');
@@ -98,12 +98,17 @@ const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
     const topMargin = Math.round(viewportHeight * 0.3);
     const bottomMargin = Math.round(viewportHeight * 0.6);
 
+    const visibleSections = new Set<Element>();
     observer = new IntersectionObserver(
       (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.boundingClientRect.top - a.boundingClientRect.top);
-        if (visible[0]) setActive(visible[0].target.id);
+        for (const entry of entries) {
+          if (entry.isIntersecting) visibleSections.add(entry.target);
+          else visibleSections.delete(entry.target);
+        }
+        const [active] = [...visibleSections].sort(
+          (a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top
+        );
+        setActive(active?.id);
       },
       { rootMargin: `-${topMargin}px 0px -${bottomMargin}px 0px` },
     );

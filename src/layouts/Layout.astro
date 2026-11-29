@@ -44,6 +44,17 @@ const jsonLd = {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style is:inline>
+      :root {
+        color-scheme: light;
+        background-color: white;
+      }
+
+      :root.dark {
+        color-scheme: dark;
+        background-color: var(--color-slate-950, #020617);
+      }
+    </style>
     <link rel="icon" type="image/svg+xml" href={favicon} />
     <meta name="generator" content={Astro.generator} />
 
@@ -237,6 +248,9 @@ const jsonLd = {
       }
 
       initAll();
+      document.addEventListener('astro:before-swap', ({ newDocument }) => {
+        newDocument.documentElement.classList.toggle('dark', document.documentElement.classList.contains('dark'));
+      });
       document.addEventListener('astro:page-load', initAll);
     </script>
   </body>

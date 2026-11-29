@@ -2,6 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 
 const fieldClass = 'w-full rounded-md border border-slate-300 bg-transparent px-3 py-2.5 text-base placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-slate-700';
+const bodyFieldClass = 'block min-h-16 w-full resize-y bg-transparent px-3 py-2 text-base placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 const buttonClass = 'rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold hover:border-accent hover:text-accent disabled:opacity-50 dark:border-slate-700';
 ---
 
@@ -28,16 +29,27 @@ const buttonClass = 'rounded-md border border-slate-300 px-4 py-2 text-sm font-s
       <span class="block text-sm font-medium">제목</span>
       <input id="journal-title" class={fieldClass} maxlength="120" required />
     </label>
-    <label class="block space-y-2">
-      <span class="block text-sm font-medium">본문</span>
-      <textarea id="journal-body" class={fieldClass} rows="9" maxlength="20000" required></textarea>
-    </label>
-    <label class="block space-y-2">
-      <span class="block text-sm font-medium">사진 첨부</span>
-      <input id="journal-images" class={fieldClass} type="file" accept="image/*" multiple aria-describedby="journal-image-help" />
-    </label>
-    <p id="journal-image-help" class="text-sm text-slate-500 dark:text-slate-400">사진은 최대 6장까지 첨부할 수 있어요.</p>
-    <ul id="journal-attachments" class="space-y-3"></ul>
+    <div class="space-y-2">
+      <div class="flex items-center justify-between gap-3">
+        <label for="journal-body" class="text-sm font-medium">본문</label>
+        <label class={`${buttonClass} cursor-pointer focus-within:outline-2 focus-within:outline-accent`} title="커서 위치에 사진 추가">
+          사진 추가
+          <input id="journal-images" class="sr-only" aria-label="사진 첨부" type="file" accept="image/*" multiple />
+        </label>
+      </div>
+      <div id="journal-content" role="group" aria-label="본문 편집" class="space-y-2 rounded-md border border-slate-300 p-2 dark:border-slate-700">
+        <textarea id="journal-body" class={bodyFieldClass} rows="4" maxlength="20000" placeholder="본문을 입력하세요"></textarea>
+      </div>
+    </div>
+    <template id="journal-photo-template">
+      <figure class="space-y-2 rounded-md border border-slate-200 p-2 dark:border-slate-800">
+        <img class="mx-auto max-h-[30rem] max-w-full rounded-md object-contain" decoding="async" />
+        <div class="flex flex-wrap items-center gap-2">
+          <input class="min-w-0 flex-1 rounded border border-slate-300 bg-transparent px-2 py-1.5 text-sm dark:border-slate-700" placeholder="사진 설명 (선택)" maxlength="200" />
+          <button type="button" class="px-1 py-2 text-sm underline underline-offset-4">제거</button>
+        </div>
+      </figure>
+    </template>
     <div class="flex flex-wrap items-center gap-3">
       <button id="journal-preview-toggle" type="button" class={buttonClass} aria-expanded="false" aria-controls="journal-preview">미리보기</button>
       <button type="submit" class={buttonClass}>발행</button>
@@ -45,19 +57,23 @@ const buttonClass = 'rounded-md border border-slate-300 px-4 py-2 text-sm font-s
     </div>
     <section id="journal-preview" aria-label="글 미리보기" class="space-y-4 rounded-lg border border-slate-200 p-5 dark:border-slate-800" hidden>
       <h2 class="break-words text-xl font-bold"></h2>
-      <p class="whitespace-pre-wrap break-words leading-relaxed"></p>
-      <div class="grid gap-3 sm:grid-cols-2" data-preview-images></div>
+      <div class="space-y-5" data-journal-content></div>
     </section>
   </form>
   <p id="journal-write-status" class="mt-5 text-sm text-slate-600 dark:text-slate-300" role="status">로그인 상태를 확인하는 중이에요.</p>
 </Layout>
 
+<style>
+  textarea { field-sizing: content; }
+</style>
+
 <script>
-  import { journal, maxPhotos, photoBucket, postsTable, type JournalPhoto } from '../../lib/journal';
+  import { journal, photoBucket, postsTable, renderJournalContent, type JournalPhoto } from '../../lib/journal';
 
   interface Attachment {
+    id: string;
     url: string;
-    name: string;
+    filename: string;
     alt: string;
     blob?: Blob;
   }
@@ -97,11 +113,13 @@ const buttonClass = 'rounded-md border border-slate-300 px-4 py-2 text-sm font-s
     const title = editor.querySelector<HTMLInputElement>('#journal-title')!;
     const body = editor.querySelector<HTMLTextAreaElement>('#journal-body')!;
     const files = editor.querySelector<HTMLInputElement>('#journal-images')!;
-    const attachments = editor.querySelector<HTMLUListElement>('#journal-attachments')!;
+    const content = editor.querySelector<HTMLDivElement>('#journal-content')!;
+    const photoTemplate = editor.querySelector<HTMLTemplateElement>('#journal-photo-template')!;
     const preview = editor.querySelector<HTMLElement>('#journal-preview')!;
     const previewToggle = editor.querySelector<HTMLButtonElement>('#journal-preview-toggle')!;
     const logout = editor.querySelector<HTMLButtonElement>('#journal-logout')!;
-    const photos: Attachment[] = [];
+    const photos = new Map<Element, Attachment>();
+    let activeText = body;
     let postId = crypto.randomUUID();
     let busy = false;
 
@@ -119,53 +137,75 @@ const buttonClass = 'rounded-md border border-slate-300 px-4 py-2 text-sm font-s
       status!.textContent = '';
     }
 
-    function renderPreview() {
-      preview.querySelector('h2')!.textContent = title.value.trim() || '제목 없음';
-      preview.querySelector('p')!.textContent = body.value.trim();
-      const images = preview.querySelector('[data-preview-images]')!;
-      images.replaceChildren();
-      for (const photo of photos) {
-        const image = new Image();
-        image.src = photo.url;
-        image.alt = photo.alt || photo.name;
-        image.className = 'max-h-80 w-full rounded-md object-contain';
-        images.append(image);
+    function readDraft() {
+      let text = '';
+      const images: { photo: Attachment; at: number }[] = [];
+      for (const block of content.children) {
+        if (block instanceof HTMLTextAreaElement) {
+          text += block.value;
+        } else {
+          const photo = photos.get(block);
+          if (photo) images.push({ photo, at: text.length });
+        }
       }
+      return { text, images };
     }
 
-    function renderAttachments() {
-      attachments.replaceChildren();
-      for (const [index, photo] of photos.entries()) {
-        const row = document.createElement('li');
-        row.className = 'flex flex-wrap items-center gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-800';
-        const name = document.createElement('span');
-        name.className = 'min-w-0 flex-1 break-all text-sm';
-        name.textContent = photo.name;
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.textContent = '제거';
-        remove.className = 'text-sm underline underline-offset-4';
-        remove.setAttribute('aria-label', `${photo.name} 제거`);
-        remove.addEventListener('click', () => {
-          if (busy) return;
-          URL.revokeObjectURL(photo.url);
-          photos.splice(index, 1);
-          renderAttachments();
-        });
-        const alt = document.createElement('input');
-        alt.className = 'w-full rounded border border-slate-300 bg-transparent px-2 py-1.5 text-sm dark:border-slate-700';
-        alt.placeholder = '사진 설명 (선택)';
-        alt.setAttribute('aria-label', `${photo.name} 설명`);
-        alt.maxLength = 200;
-        alt.value = photo.alt;
-        alt.addEventListener('input', () => {
-          photo.alt = alt.value;
-          renderPreview();
-        });
-        row.append(name, remove, alt);
-        attachments.append(row);
-      }
-      renderPreview();
+    function renderPreview() {
+      if (preview.hidden) return;
+      preview.querySelector('h2')!.textContent = title.value.trim() || '제목 없음';
+      const { text, images } = readDraft();
+      renderJournalContent(preview.querySelector('[data-journal-content]')!, text, images.map(({ photo, at }) => ({
+        src: photo.url,
+        alt: photo.alt || photo.filename,
+        at,
+      })));
+    }
+
+    function createPhotoBlock(file: File) {
+      const figure = photoTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      const photo: Attachment = { id: crypto.randomUUID(), url: URL.createObjectURL(file), filename: file.name, alt: '' };
+      photos.set(figure, photo);
+
+      const image = figure.querySelector('img')!;
+      image.src = photo.url;
+      image.alt = photo.filename;
+
+      const alt = figure.querySelector('input')!;
+      alt.setAttribute('aria-label', `${photo.filename} 설명`);
+      alt.addEventListener('input', () => {
+        photo.alt = alt.value;
+        image.alt = photo.alt || photo.filename;
+      });
+
+      const remove = figure.querySelector('button')!;
+      remove.setAttribute('aria-label', `${photo.filename} 제거`);
+      remove.addEventListener('click', () => {
+        const before = figure.previousElementSibling as HTMLTextAreaElement;
+        const after = figure.nextElementSibling as HTMLTextAreaElement;
+        const position = before.value.length;
+        before.value += after.value;
+        URL.revokeObjectURL(photo.url);
+        photos.delete(figure);
+        after.remove();
+        figure.remove();
+        activeText = before;
+        before.focus();
+        before.setSelectionRange(position, position);
+        renderPreview();
+      });
+
+      return figure;
+    }
+
+    function createTextBlock() {
+      const input = body.cloneNode(false) as HTMLTextAreaElement;
+      input.removeAttribute('id');
+      input.rows = 2;
+      input.value = '';
+      input.placeholder = '사진 다음에 이어서 쓰기';
+      input.setAttribute('aria-label', '사진 다음 본문');
+      return input;
     }
 
     loginForm.addEventListener('submit', async (event) => {
@@ -191,17 +231,26 @@ const buttonClass = 'rounded-md border border-slate-300 px-4 py-2 text-sm font-s
     files.addEventListener('change', () => {
       const selected = Array.from(files.files ?? []);
       files.value = '';
-      if (selected.some((file) => !file.type.startsWith('image/') || file.type === 'image/svg+xml')) {
+      if (!selected.length) return;
+      if (selected.some((file) => (file.type && !file.type.startsWith('image/')) || file.type === 'image/svg+xml')) {
         status.textContent = 'JPG, PNG, HEIC 등의 사진 파일을 선택해 주세요.';
         return;
       }
-      if (photos.length + selected.length > maxPhotos) {
-        status.textContent = `사진은 한 글에 ${maxPhotos}장까지 첨부할 수 있어요.`;
-        return;
+      const position = activeText.selectionEnd;
+      const afterCursor = activeText.value.slice(position);
+      activeText.value = activeText.value.slice(0, position);
+      let precedingText = activeText;
+      for (const file of selected) {
+        const nextText = createTextBlock();
+        precedingText.after(createPhotoBlock(file), nextText);
+        precedingText = nextText;
       }
-      photos.push(...selected.map((file) => ({ url: URL.createObjectURL(file), name: file.name, alt: '' })));
+      precedingText.value = afterCursor;
+      activeText = precedingText;
+      activeText.focus({ preventScroll: true });
+      activeText.setSelectionRange(0, 0);
       status.textContent = '';
-      renderAttachments();
+      renderPreview();
     });
 
     previewToggle.addEventListener('click', () => {
@@ -210,16 +259,23 @@ const buttonClass = 'rounded-md border border-slate-300 px-4 py-2 text-sm font-s
       if (!preview.hidden) renderPreview();
     });
     title.addEventListener('input', renderPreview);
-    body.addEventListener('input', renderPreview);
+    content.addEventListener('input', renderPreview);
+    content.addEventListener('focusin', (event) => {
+      if (event.target instanceof HTMLTextAreaElement) activeText = event.target;
+    });
 
     editor.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (busy) return;
       const postTitle = title.value.trim();
-      const postBody = body.value.trim();
-      if (!postTitle || !postBody) {
+      const { text: postBody, images: attachments } = readDraft();
+      if (!postTitle || !postBody.trim()) {
         status.textContent = '제목과 본문을 입력해 주세요.';
         (!postTitle ? title : body).focus();
+        return;
+      }
+      if (postBody.length > body.maxLength) {
+        status.textContent = '본문은 20,000자까지 입력할 수 있어요.';
         return;
       }
 
@@ -230,18 +286,20 @@ const buttonClass = 'rounded-md border border-slate-300 px-4 py-2 text-sm font-s
       let saved = false;
       try {
         const images: JournalPhoto[] = [];
-        for (const [index, photo] of photos.entries()) {
+        for (const [index, { photo, at }] of attachments.entries()) {
+          status.textContent = `사진 업로드 중 · ${index + 1}/${attachments.length}`;
           try {
             photo.blob ??= await encodePhoto(photo.url);
           } catch {
-            status.textContent = `${photo.name} 사진을 읽을 수 없어요. 다른 파일을 선택해 주세요.`;
+            status.textContent = `${photo.filename} 사진을 읽을 수 없어요. 다른 파일을 선택해 주세요.`;
             return;
           }
-          const path = `${postId}/${index + 1}.jpg`;
+          const path = `${postId}/${photo.id}.jpg`;
           const { error } = await client.storage.from(photoBucket).upload(path, photo.blob, { contentType: 'image/jpeg', upsert: true });
           if (error) throw error;
-          images.push({ path, alt: photo.alt.trim() });
+          images.push({ path, alt: photo.alt.trim(), at });
         }
+        status.textContent = '글을 저장하는 중이에요.';
         const { error } = await client.from(postsTable).upsert({ id: postId, title: postTitle, body: postBody, images });
         if (error) throw error;
         saved = true;
@@ -262,9 +320,11 @@ const buttonClass = 'rounded-md border border-slate-300 px-4 py-2 text-sm font-s
         status.textContent = '로그아웃에 실패했어요. 다시 시도해 주세요.';
         return;
       }
-      for (const photo of photos.splice(0)) URL.revokeObjectURL(photo.url);
+      for (const photo of photos.values()) URL.revokeObjectURL(photo.url);
+      photos.clear();
       editor.reset();
-      renderAttachments();
+      content.replaceChildren(body);
+      activeText = body;
       postId = crypto.randomUUID();
       preview.hidden = true;
       previewToggle.setAttribute('aria-expanded', 'false');
@@ -274,7 +334,7 @@ const buttonClass = 'rounded-md border border-slate-300 px-4 py-2 text-sm font-s
     });
 
     document.addEventListener('astro:before-swap', () => {
-      for (const photo of photos) URL.revokeObjectURL(photo.url);
+      for (const photo of photos.values()) URL.revokeObjectURL(photo.url);
     }, { once: true });
 
     void client.auth.getSession().then(async ({ data }) => {

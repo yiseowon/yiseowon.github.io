@@ -4,11 +4,13 @@ import Layout from '../../layouts/Layout.astro';
 ---
 
 <Layout title="블로그 | 이서원" description="이서원의 개발 일지와 일상 기록">
-  <header class="flex items-center justify-between gap-4 border-b border-slate-200 pb-6 dark:border-slate-800">
-    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">블로그</h1>
-    <a href="/journal/write/" class="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium hover:border-accent hover:text-accent dark:border-slate-700">글쓰기</a>
+  <header id="journal-header" class="mb-2 flex items-center justify-between gap-4 border-b border-slate-200 pb-6 dark:border-slate-800 sm:pb-8">
+    <div>
+      <h1 id="journal-heading" class="text-4xl font-bold tracking-tight sm:text-5xl">블로그</h1>
+      <a id="journal-back" href="/journal/" class="text-sm font-medium text-accent underline-offset-4 hover:underline" hidden>← 글 목록</a>
+    </div>
+    <a href="/journal/write/" class="rounded-md border border-slate-300 px-3.5 py-2 text-sm font-medium hover:border-accent hover:text-accent dark:border-slate-700">글쓰기</a>
   </header>
-  <a id="journal-back" href="/journal/" class="mt-6 inline-block text-sm text-accent underline underline-offset-4" hidden>글 목록으로</a>
   <div id="journal-posts"></div>
   <p id="journal-status" class="py-6 text-sm text-slate-500 dark:text-slate-400" role="status">글을 불러오는 중이에요.</p>
   <button id="journal-more" type="button" class="mt-6 rounded-md border border-slate-300 px-4 py-2 text-sm hover:border-accent dark:border-slate-700" hidden>글 더 보기</button>
@@ -16,18 +18,23 @@ import Layout from '../../layouts/Layout.astro';
 </Layout>
 
 <script>
-  import { journal, journalDate, legacyPostId, pageSize, photoBucket, postsTable, type JournalPost } from '../../lib/journal';
+  import { journal, journalDate, journalListDate, legacyPostId, pageSize, photoBucket, postsTable, renderJournalContent, type JournalPost } from '../../lib/journal';
 
   function initializeJournal() {
     const list = document.querySelector<HTMLDivElement>('#journal-posts');
     const status = document.querySelector<HTMLParagraphElement>('#journal-status');
     const more = document.querySelector<HTMLButtonElement>('#journal-more');
     const back = document.querySelector<HTMLAnchorElement>('#journal-back');
-    const template = document.querySelector<HTMLTemplateElement>('#journal-post-template');
-    if (!list || !status || !more || !back || !template) return;
+    const mainHeading = document.querySelector<HTMLElement>('#journal-heading');
+    const header = document.querySelector<HTMLElement>('#journal-header');
+    const postTemplate = document.querySelector<HTMLTemplateElement>('#journal-post-template');
+    const listTemplate = document.querySelector<HTMLTemplateElement>('#journal-list-template');
+    if (!list || !status || !more || !back || !mainHeading || !header || !postTemplate || !listTemplate) return;
 
     const postId = new URLSearchParams(location.search).get('post') || (location.hash === '#post-1' ? legacyPostId : null);
     back.hidden = !postId;
+    mainHeading.hidden = !!postId;
+    if (postId) header.className = 'mb-7 flex items-center justify-between gap-4 sm:mb-10';
     let offset = 0;
     const client = journal;
     if (!client) {
@@ -36,24 +43,26 @@ import Layout from '../../layouts/Layout.astro';
     }
 
     function render(post: JournalPost) {
-      if (!list || !template || !client) return;
+      if (!list || !postTemplate || !listTemplate || !client) return;
+      const template = postId ? postTemplate : listTemplate;
       const article = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
-      const title = article.querySelector('h2 a') as HTMLAnchorElement;
       const date = article.querySelector('time')!;
-      const photos = article.querySelector('[data-journal-photos]')!;
-      title.href = `/journal/?post=${encodeURIComponent(post.id)}`;
-      title.textContent = post.title;
       date.dateTime = post.created_at;
-      date.textContent = journalDate.format(new Date(post.created_at));
-      article.querySelector('p')!.textContent = post.body;
-      for (const photo of post.images) {
-        const image = document.createElement('img');
-        image.src = client.storage.from(photoBucket).getPublicUrl(photo.path).data.publicUrl;
-        image.alt = photo.alt;
-        image.loading = 'lazy';
-        image.decoding = 'async';
-        image.className = 'max-h-[34rem] w-full rounded-lg object-contain bg-slate-50 dark:bg-slate-900';
-        photos.append(image);
+      date.textContent = (postId ? journalDate : journalListDate).format(new Date(post.created_at));
+      if (postId) {
+        article.querySelector('h1')!.textContent = post.title;
+        document.title = `${post.title} | 이서원`;
+        renderJournalContent(article.querySelector('[data-journal-content]')!, post.body, post.images.map((photo) => ({
+          src: client.storage.from(photoBucket).getPublicUrl(photo.path).data.publicUrl,
+          alt: photo.alt,
+          at: photo.at,
+        })));
+      } else {
+        const link = article.querySelector<HTMLAnchorElement>('h2 a')!;
+        link.href = `/journal/?post=${encodeURIComponent(post.id)}`;
+        link.textContent = post.title;
+        const excerpt = post.body.trim().replace(/\s+/g, ' ');
+        article.querySelector('p')!.textContent = excerpt.length > 165 ? `${excerpt.slice(0, 165).trimEnd()}…` : excerpt;
       }
       list.append(article);
     }

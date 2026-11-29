@@ -1,12 +1,21 @@
-<template id="journal-post-template">
-  <article class="space-y-5 border-b border-slate-200 py-8 dark:border-slate-800">
-    <header class="space-y-2">
-      <time class="block font-mono text-sm text-slate-500 dark:text-slate-400"></time>
-      <h2 class="break-words text-xl font-bold tracking-tight sm:text-2xl">
-        <a class="decoration-accent underline-offset-4 hover:underline"></a>
+<template id="journal-list-template">
+  <article class="group relative border-b border-slate-200 py-6 last:border-b-0 dark:border-slate-800 sm:py-7">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
+      <h2 class="min-w-0 break-words text-lg font-semibold tracking-tight sm:text-xl">
+        <a class="decoration-accent underline-offset-4 after:absolute after:inset-0 group-hover:underline focus-visible:underline"></a>
       </h2>
+      <time class="shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400"></time>
+    </div>
+    <p class="mt-2 line-clamp-2 break-words text-sm leading-relaxed text-slate-600 dark:text-slate-400"></p>
+  </article>
+</template>
+
+<template id="journal-post-template">
+  <article class="pb-8">
+    <header class="mb-9 border-b border-slate-200 pb-6 dark:border-slate-800 sm:mb-12 sm:pb-8">
+      <h1 class="break-words text-3xl leading-tight font-bold tracking-tight sm:text-5xl"></h1>
+      <time class="mt-3 block font-mono text-sm text-slate-500 dark:text-slate-400 sm:mt-4"></time>
     </header>
-    <p class="whitespace-pre-wrap break-words leading-relaxed text-slate-700 dark:text-slate-200"></p>
-    <div data-journal-photos class="grid gap-3 empty:hidden sm:grid-cols-2"></div>
+    <div data-journal-content class="space-y-5 text-base sm:space-y-6 sm:text-lg"></div>
   </article>
 </template>

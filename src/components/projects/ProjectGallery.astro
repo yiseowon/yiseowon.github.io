@@ -1,0 +1,138 @@
+---
+interface Props {
+  screenshots: { src: string; caption: string }[];
+}
+
+const { screenshots } = Astro.props;
+const hasMultiple = screenshots.length > 1;
+---
+
+<section class="border-t border-slate-200 py-8 dark:border-slate-800" aria-labelledby="project-screenshots-heading">
+  <h2 id="project-screenshots-heading" class="mb-5 text-sm font-semibold text-slate-900 dark:text-slate-50">
+    실행 화면
+  </h2>
+  <div
+    id="screenshot-gallery"
+    class:list={['grid gap-6', hasMultiple ? 'sm:grid-cols-2' : 'max-w-2xl']}
+  >
+    {screenshots.map(({ src, caption }, index) => (
+      <figure class="min-w-0">
+        <button
+          type="button"
+          disabled
+          class:list={[
+            'flex w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-100 transition-colors hover:border-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-500',
+            hasMultiple && 'h-56 sm:h-64',
+          ]}
+          data-screenshot-index={index}
+          aria-label={`${caption} 크게 보기`}
+        >
+          <img
+            src={src}
+            alt=""
+            class:list={['w-full object-contain', hasMultiple ? 'h-full' : 'max-h-96']}
+            loading="lazy"
+          />
+        </button>
+        <figcaption class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{caption}</figcaption>
+      </figure>
+    ))}
+  </div>
+</section>
+
+<dialog
+  id="lightbox"
+  class="fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%_-_2rem)] max-w-6xl overflow-auto rounded-lg bg-slate-950 p-4 text-white backdrop:bg-slate-950/85 sm:p-6"
+  aria-label="실행 화면 크게 보기"
+>
+  <div class="flex items-center justify-end gap-2">
+    {hasMultiple && (
+      <>
+        <button type="button" data-gallery-step="-1" class="lightbox-control">이전</button>
+        <button type="button" data-gallery-step="1" class="lightbox-control">다음</button>
+      </>
+    )}
+    <form method="dialog">
+      <button type="submit" class="lightbox-control" autofocus>닫기</button>
+    </form>
+  </div>
+  <figure class="mt-3">
+    <img id="lightbox-img" alt="" class="mx-auto max-h-[68dvh] w-auto max-w-full rounded object-contain" />
+    <figcaption id="lightbox-caption" class="mt-3 text-center text-sm text-slate-300" aria-live="polite"></figcaption>
+  </figure>
+</dialog>
+
+<style>
+  .lightbox-control {
+    min-height: 2.75rem;
+    border-radius: 0.375rem;
+    padding: 0.375rem 0.875rem;
+    font-size: 0.875rem;
+  }
+
+  .lightbox-control:hover {
+    background-color: var(--color-slate-800);
+  }
+
+  :global(html:has(#lightbox[open])) {
+    overflow: hidden;
+  }
+</style>
+
+<script>
+  function initProjectGallery() {
+    const gallery = document.getElementById('screenshot-gallery');
+    const dialog = document.querySelector<HTMLDialogElement>('#lightbox');
+    const enlargedImage = document.querySelector<HTMLImageElement>('#lightbox-img');
+    const enlargedCaption = document.getElementById('lightbox-caption');
+    if (!gallery || !dialog || !enlargedImage || !enlargedCaption || gallery.dataset.bound) return;
+    gallery.dataset.bound = 'true';
+
+    const buttons = [...gallery.querySelectorAll<HTMLButtonElement>('button[data-screenshot-index]')];
+    let activeIndex = 0;
+
+    function show(index: number) {
+      activeIndex = (index + buttons.length) % buttons.length;
+      const button = buttons[activeIndex];
+      const image = button.querySelector('img');
+      const caption = button.parentElement?.querySelector('figcaption')?.textContent ?? '';
+      if (enlargedImage && enlargedCaption && image) {
+        enlargedImage.src = image.src;
+        enlargedImage.alt = caption;
+        enlargedCaption.textContent = caption;
+      }
+    }
+
+    buttons.forEach((button, index) => {
+      button.addEventListener('click', () => {
+        show(index);
+        dialog.showModal();
+      });
+      button.disabled = false;
+    });
+
+    for (const control of dialog.querySelectorAll<HTMLButtonElement>('button[data-gallery-step]')) {
+      control.addEventListener('click', () => show(activeIndex + Number(control.dataset.galleryStep)));
+    }
+
+    dialog.addEventListener('keydown', (event) => {
+      if (buttons.length < 2) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        show(activeIndex + (event.key === 'ArrowLeft' ? -1 : 1));
+      }
+    });
+
+    dialog.addEventListener('click', (event) => {
+      if (event.target !== dialog) return;
+      const bounds = dialog.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top || event.clientY > bounds.bottom) {
+        dialog.close();
+      }
+    });
+  }
+
+  initProjectGallery();
+  document.addEventListener('astro:after-swap', initProjectGallery);
+</script>

@@ -5,7 +5,7 @@
   <input
     type="search"
     id="project-search"
-    placeholder="프로젝트 검색..."
+    placeholder="이름, 설명, 기술로 검색"
     aria-label="프로젝트 검색"
     class="w-full py-3 pl-8 pr-2 bg-transparent border-0 border-b border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-slate-900 dark:focus:border-slate-50 transition-colors"
   />
@@ -33,20 +33,20 @@
     if (!search || !projectGrid || !empty || search.dataset.bound) return;
 
     search.dataset.bound = 'true';
-    const buttons = document.querySelectorAll<HTMLButtonElement>('#techstack-filters button');
+    const buttons = document.querySelectorAll<HTMLButtonElement>('#platform-filters button');
     const cards = projectGrid.querySelectorAll<HTMLElement>('[data-project-card]');
-    let selectedTech = '';
+    let selectedPlatform = '';
 
     function applyFilters(query: string) {
       const normalizedQuery = query.trim().toLowerCase();
       let visible = 0;
       for (const card of cards) {
-        const { title, description, tags, techStack = '' } = card.dataset;
-        const matchesSearch = [title, description, tags, techStack].some(
+        const { title, description, tags, platform, techStack } = card.dataset;
+        const matchesSearch = [title, description, tags, platform, techStack].some(
           (value) => value?.toLowerCase().includes(normalizedQuery)
         );
-        const matchesTech = !selectedTech || techStack.toLowerCase().split(',').includes(selectedTech);
-        const matches = matchesSearch && matchesTech;
+        const matchesPlatform = !selectedPlatform || platform === selectedPlatform;
+        const matches = matchesSearch && matchesPlatform;
         card.classList.toggle('hidden', !matches);
         if (matches) visible += 1;
       }
@@ -60,7 +60,7 @@
           item.classList.toggle('active', item === button);
           item.setAttribute('aria-pressed', String(item === button));
         }
-        selectedTech = button.dataset.filterValue?.toLowerCase() ?? '';
+        selectedPlatform = button.dataset.filterValue ?? '';
         applyFilters(search.value);
       });
     }

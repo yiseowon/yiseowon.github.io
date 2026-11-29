@@ -1,0 +1,31 @@
+---
+title: Logic Chat
+company: 개인 프로젝트
+role: macOS 앱·Codex 연동·MIDI 출력 개발
+techStack: [Swift, SwiftUI, AppKit, Codex CLI, MIDI]
+shortDesc: 자연어로 멜로디를 만들고 MIDI를 Logic Pro 트랙으로 드래그하는 macOS 앱
+category: macOS
+features:
+  - Logic Pro 창 옆에 위치를 맞추는 채팅 패널
+  - 조성, 마디 수, 분위기를 입력해 멜로디를 만들고 같은 대화에서 변주 요청
+  - 음표 위치와 길이를 확인해 표준 MIDI 파일로 인코딩
+  - 생성한 MIDI 카드를 트랙으로 드래그하거나 Finder에서 열기
+hashtags: [Logic Pro, 작곡, MIDI, Codex]
+learnings: []
+links:
+  - label: GitHub
+    url: https://github.com/yiseowon/logic-chat
+featured: true
+order: 7
+screenshots:
+  - src: /projects-media/logic-chat/midi.jpg
+    caption: A minor 4마디 멜로디 요청과 생성된 MIDI 카드
+---
+
+## 스케치한 멜로디를 바로 트랙으로
+
+채팅창에 조성, 마디 수, 리듬을 적으면 응답 아래에 MIDI 카드가 표시됩니다. 이 카드를 Logic Pro의 원하는 위치로 드래그해 편집을 이어갈 수 있습니다.
+
+## 응답에서 MIDI로 변환
+
+앱은 로그인된 Codex CLI에 요청을 전달하고 응답을 스트리밍합니다. 응답의 음표 데이터를 검증한 뒤 타이밍, 음높이, 길이를 단일 트랙 MIDI 파일로 변환합니다. 재생 속도와 악기 음색은 Logic Pro 프로젝트에서 설정합니다.

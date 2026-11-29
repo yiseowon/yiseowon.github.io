@@ -3,10 +3,11 @@ title: Opium
 company: 개인 프로젝트
 role: 로컬 모델 연동·macOS 화면 제어 개발
 techStack: [Swift, SwiftUI, AppKit, ScreenCaptureKit, Core Graphics, llama.cpp]
-shortDesc: 로컬 LLM에 MCP와 원하는 도구를 연결하는 macOS 앱
+shortDesc: 로컬 언어 모델에 Mac의 파일과 화면 작업을 연결하는 앱
 category: macOS
 features:
-  - 로컬 모델에 MCP와 도구 연결
+  - 로컬 GGUF 모델 관리와 메모리 사용량 표시
+  - 파일과 화면 작업의 권한 설정 및 실행 기록
   - 스크린샷과 클릭 이벤트가 같은 좌표계를 사용하도록 처리
   - 승인 미리보기에서 클릭 예정 위치 표시
 hashtags: [로컬 LLM, MCP, Computer Use]
@@ -16,7 +17,13 @@ links:
     url: https://github.com/yiseowon/Opium
   - label: 좌표 불일치 개발 기록
     url: https://github.com/yiseowon/Opium/blob/942c62ea96495b6130b7b7af8ac35f40ad4b9fd2/docs/2026-08-17-devlog.md#L53-L57
-order: 3
+featured: true
+order: 4
+screenshots:
+  - src: /projects-media/opium/workspace.jpg
+    caption: 대화, 작업 목록과 보안 활동을 확인하는 작업 공간
+  - src: /projects-media/opium/models.jpg
+    caption: 기기 메모리를 기준으로 추천 모델과 저장 용량을 표시하는 목록
 ---
 
 ## 로컬 모델에 필요한 도구를 붙이려고 시작

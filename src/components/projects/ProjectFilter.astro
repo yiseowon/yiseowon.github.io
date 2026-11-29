@@ -1,25 +1,20 @@
 ---
 interface Props {
-  techStack: string[];
+  platforms: string[];
 }
 
-const { techStack } = Astro.props;
+const { platforms } = Astro.props;
 ---
 
-<div>
-  <h2 class="mb-3 font-mono text-xs tracking-widest uppercase text-slate-500 dark:text-slate-400">
-    기술 스택
-  </h2>
-  <div class="flex flex-wrap gap-2" id="techstack-filters">
+<div class="flex flex-wrap gap-2" id="platform-filters" role="group" aria-label="플랫폼 필터">
     <button type="button" class="filter-btn active" data-filter-value="" aria-pressed="true">
       전체
     </button>
-    {techStack.slice(0, 12).map((tech) => (
-      <button type="button" class="filter-btn" data-filter-value={tech} aria-pressed="false">
-        {tech}
+    {platforms.map((platform) => (
+      <button type="button" class="filter-btn" data-filter-value={platform} aria-pressed="false">
+        {platform}
       </button>
     ))}
-  </div>
 </div>
 
 <style>

@@ -25,8 +25,11 @@ const projects = defineCollection({
     startDate: z.string().optional(),
     endDate: z.string().optional(),
     isOngoing: z.boolean().default(false),
+    featured: z.boolean().default(false),
     order: z.number(),
-    screenshots: z.array(z.string()).optional(),
+    screenshots: z
+      .array(z.object({ src: z.string(), caption: z.string() }))
+      .default([]),
   }),
 });
 

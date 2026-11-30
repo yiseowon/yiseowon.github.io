@@ -5,7 +5,7 @@ export const skills = [
   },
   {
     category: '프로그래밍 언어',
-    items: ['Swift', 'C', 'C++', 'Haskell'],
+    items: ['Swift', 'C', 'C++'],
   },
   {
     category: '백엔드·데이터베이스',

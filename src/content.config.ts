@@ -28,6 +28,10 @@ const projects = defineCollection({
     isOngoing: z.boolean().default(false),
     featured: z.boolean().default(false),
     order: z.number(),
+    demo: z.object({
+      src: z.string(),
+      poster: z.string(),
+    }).optional(),
     screenshots: z
       .array(z.object({ src: z.string(), caption: z.string() }))
       .default([]),

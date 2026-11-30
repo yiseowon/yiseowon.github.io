@@ -39,7 +39,7 @@ const meta = [
 <Layout
   title={`${data.title} | 프로젝트`}
   description={data.shortDesc}
-  image={data.coverImage ?? data.screenshots[0]?.src}
+  image={data.coverImage ?? data.demo?.poster ?? data.screenshots[0]?.src}
 >
   <article>
     <a
@@ -74,6 +74,22 @@ const meta = [
         </ul>
       )}
     </header>
+
+    {data.demo && (
+      <video
+        class="mt-10 block aspect-[8/5] w-full rounded-xl border border-slate-200 bg-slate-950 object-contain dark:border-slate-800"
+        width="1280"
+        height="800"
+        poster={data.demo.poster}
+        preload="none"
+        controls
+        playsinline
+        aria-label={`${data.title} 시연 영상`}
+      >
+        <source src={data.demo.src} type="video/mp4" />
+        <a href={data.demo.src}>시연 영상 열기</a>
+      </video>
+    )}
 
     <dl class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 mt-10 border-t border-slate-200 dark:border-slate-800">
       {

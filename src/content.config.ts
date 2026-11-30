@@ -6,6 +6,7 @@ const projects = defineCollection({
   schema: z.object({
     title: z.string(),
     company: z.string(),
+    event: z.string().optional(),
     role: z.string(),
     techStack: z.array(z.string()),
     shortDesc: z.string(),

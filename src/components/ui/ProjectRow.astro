@@ -8,10 +8,10 @@ interface Props {
 
 const { project, headingLevel = 3 } = Astro.props;
 const { id, data } = project;
-const { title, shortDesc, company, category, startDate, techStack, hashtags } = data;
+const { title, shortDesc, company, event, category, startDate, techStack, hashtags } = data;
 const coverImage = data.coverImage ?? data.screenshots[0]?.src;
 const Heading = headingLevel === 2 ? 'h2' : 'h3';
-const byline = [category, company, startDate?.slice(0, 4)].filter(Boolean).join(' · ');
+const byline = [category, event ?? company, startDate?.slice(0, 4)].filter(Boolean).join(' · ');
 ---
 
 <article

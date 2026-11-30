@@ -28,6 +28,7 @@ const { data } = project;
 const period = data.startDate ? `${data.startDate} — ${data.endDate ?? '현재'}` : undefined;
 const meta = [
   { label: '소속', value: data.company },
+  { label: '대회', value: data.event },
   { label: '역할', value: data.role },
   { label: '기간', value: period },
   { label: '플랫폼', value: data.category },

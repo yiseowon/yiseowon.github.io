@@ -20,19 +20,55 @@ links:
     url: https://github.com/yiseowon/Plany/blob/f5b92e3b6b4a3adf083cf2b455f223d9a9164ee7/tests/route-utils.test.mjs
 featured: true
 order: 1
-screenshots:
-  - src: /projects-media/plany/overview.jpg
-    caption: 여행 예시와 서비스 소개가 있는 랜딩 화면
 ---
 
 ## 친구와 여행을 준비하며 만든 서비스
 
-일정을 짜는 동안 장소, 지출, 준비물을 한곳에서 공유하고 싶어 1인 개발했습니다. 친구와 일본 여행을 계획할 때 실제로 함께 사용했습니다. 통화 중 불편한 점을 들으면 그 자리에서 고치고 다시 테스트했습니다.
+친구와 여행을 준비할 때 날짜별 일정, 장소, 경비, 준비물을 한곳에서 관리하고 싶어 만든 웹 앱입니다. 기획부터 화면 개발, 데이터 연동, 배포까지 혼자 맡았습니다. 직접 일본 여행을 계획하면서 친구와 통화로 사용해 보고, 불편한 점을 들으면 바로 고쳐 다시 확인했습니다.
 
-## 대중교통 경로가 표시되지 않는 문제
+## 일정과 지도
 
-외부 API를 처음 연동하면서 잘못 구현한 부분 때문에 대중교통 경로가 화면에 나타나지 않았습니다. 경로를 요청하고 응답을 읽는 코드를 고쳤습니다. Routes API에서 결과를 얻지 못하면 Directions Service로 다시 조회하고, 두 조회에서 모두 결과를 얻지 못하면 같은 출발지와 목적지를 Google 지도 길찾기에 전달하도록 구성했습니다.
+날짜를 고르면 방문 장소가 시간순으로 정렬됩니다. 일정 목록과 지도에 같은 번호를 표시해 방문 순서를 확인할 수 있고, 장소 사이의 이동 시간은 일정에서 바로 조회할 수 있습니다.
+
+<figure>
+  <a href="/projects-media/plany/itinerary.jpg" target="_blank" rel="noopener">
+    <img src="/projects-media/plany/itinerary.jpg" width="2040" height="1560" alt="도쿄 예시 여행의 날짜별 일정과 방문 순서가 표시된 지도" className="my-0 w-full rounded-lg border border-slate-200 dark:border-slate-800" loading="lazy" />
+  </a>
+  <figcaption>날짜를 고르면 장소 목록과 지도 마커에 같은 순서가 표시됩니다.</figcaption>
+</figure>
+
+## 대중교통 경로 조회
+
+초기에 요청과 응답 처리를 잘못 구현해 대중교통 경로가 표시되지 않았습니다. 요청·파싱 코드를 수정해 출발·도착 시간, 승하차역, 환승 횟수와 예상 운임을 같은 화면에 표시했습니다. Routes API에서 결과를 받지 못하면 Directions Service로 다시 조회하고, 두 조회에서 모두 결과가 없으면 같은 출발지와 목적지로 Google 지도 길찾기를 열 수 있게 했습니다.
+
+<figure className="mx-auto max-w-[35rem]">
+  <a href="/projects-media/plany/transit.jpg" target="_blank" rel="noopener">
+    <img src="/projects-media/plany/transit.jpg" width="1080" height="1518" alt="센소지에서 우에노 공원까지 긴자선과 도보 구간, 예상 운임과 대체 이동 수단이 표시된 경로 화면" className="my-0 w-full rounded-lg border border-slate-200 dark:border-slate-800" loading="lazy" />
+  </a>
+  <figcaption>센소지에서 우에노 공원까지의 예시 경로입니다. 도보와 지하철 구간을 나눠 볼 수 있습니다.</figcaption>
+</figure>
+
+## 가계부와 체크리스트
+
+지출 항목마다 참여자를 선택하면 그 인원에게만 금액이 나뉩니다. 준비물은 여러 목록으로 나눠 체크할 수 있고, Firestore 구독으로 일정과 체크리스트 변경 사항을 같은 여행의 다른 멤버에게도 반영하도록 구현했습니다.
+
+<div className="my-8 grid items-start gap-6 sm:grid-cols-2">
+  <figure className="m-0">
+    <a href="/projects-media/plany/budget.jpg" target="_blank" rel="noopener">
+      <img src="/projects-media/plany/budget.jpg" width="699" height="1560" alt="총 예상 비용, 멤버별 부담금과 항목별 지출 내역을 표시한 가계부 화면" className="my-0 w-full rounded-lg border border-slate-200 dark:border-slate-800" loading="lazy" />
+    </a>
+    <figcaption>총 예상 비용, 멤버별 부담금과 항목별 지출 내역을 확인합니다.</figcaption>
+  </figure>
+  <figure className="m-0">
+    <a href="/projects-media/plany/checklist.jpg" target="_blank" rel="noopener">
+      <img src="/projects-media/plany/checklist.jpg" width="699" height="1560" alt="출국 준비물과 현지에서 살 것을 따로 나누고 완료한 항목에 체크한 화면" className="my-0 w-full rounded-lg border border-slate-200 dark:border-slate-800" loading="lazy" />
+    </a>
+    <figcaption>출국 준비물과 현지에서 살 물건을 목록별로 관리합니다.</figcaption>
+  </figure>
+</div>
 
 ## 검증과 운영
 
-모의 API 응답을 사용해 정상 응답, 빈 결과, 오류에 따른 동작을 검증했습니다. 경로 응답 파싱과 길찾기 URL 생성, 날짜 입력, 반응형 레이아웃은 자동 테스트로 검증했습니다. 배포 후 8개월간 운영하며 약 500달러의 수익을 기록했습니다. 서비스 운영은 종료했고 소스 코드는 공개하고 있습니다.
+모의 API 응답으로 정상 응답, 빈 결과, 오류에 따른 흐름을 확인했습니다. 경로 응답 파싱과 길찾기 URL 생성, 날짜 입력, 반응형 레이아웃은 자동 테스트로 검증했습니다. 배포 후 8개월간 운영하며 약 500달러의 수익을 기록했습니다. 현재는 운영을 종료했으며 소스 코드를 공개하고 있습니다.
+
+위 화면은 공개 소스를 로컬에서 실행해 예시 여행과 모의 응답으로 촬영했습니다. 예시 지도의 바탕 자료는 [OpenStreetMap](https://www.openstreetmap.org/copyright)입니다.
